@@ -1,0 +1,1659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DocuMind — Agentic OCR</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            warm: {
+              50: '#fafaf9', 100: '#f5f5f4', 200: '#e7e5e4', 300: '#d6d3d1',
+              400: '#a8a29e', 500: '#78716c', 600: '#57534e', 700: '#44403c',
+              800: '#292524', 900: '#1c1917', 950: '#0c0a09'
+            },
+            // Primary palette anchored on #43B8E8 (sienna token kept for legacy class names; values are blue).
+            sienna: {
+              50: '#ecf8fc', 100: '#d3eef8', 200: '#aaddf0', 300: '#7accea',
+              400: '#43B8E8', 500: '#1ea1d3', 600: '#1685b1', 700: '#136d92',
+              800: '#145b78', 900: '#154d65'
+            },
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Menlo', 'monospace'],
+          },
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+    :root {
+      --bg:           #f4f4f3;
+      --surface:      #ffffff;
+      --surface-alt:  #fafaf9;
+      --border:       #e7e5e4;
+      --border-strong:#d6d3d1;
+      --text:         #1c1917;
+      --text-muted:   #57534e;
+      --text-dim:     #a8a29e;
+      --accent:       #1685b1;
+      --accent-soft:  #ecf8fc;
+    }
+
+    body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); }
+
+    .surface { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+
+    .btn        { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500;
+                  padding: 6px 12px; border-radius: 6px; border: 1px solid transparent;
+                  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease; cursor: pointer; }
+    .btn-primary{ background: var(--accent); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #136d92; }
+    .btn-primary:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-ghost  { background: transparent; color: var(--text-muted); border-color: var(--border); }
+    .btn-ghost:hover { color: var(--text); background: var(--surface-alt); }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-danger:hover { background: #b91c1c; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 10px 3px 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px; font-weight: 500;
+      letter-spacing: 0.10em; text-transform: uppercase;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      line-height: 1;
+    }
+    .pill::before {
+      content: ''; width: 5px; height: 5px; border-radius: 999px;
+      background: var(--text-dim); flex-shrink: 0;
+    }
+    .pill-accent       { color: var(--text); border-color: var(--border-strong); }
+    .pill-accent::before { background: var(--accent); }
+    .pill-success      { color: #166534; border-color: #bbf7d0; background: #f0fdf4; }
+    .pill-success::before { background: #16a34a; }
+    .pill-warn         { color: #854d0e; border-color: #fde68a; background: #fefce8; }
+    .pill-warn::before { background: #ca8a04; }
+    .pill-error        { color: #991b1b; border-color: #fecaca; background: #fef2f2; }
+    .pill-error::before{ background: #dc2626; }
+
+    .log-entry { animation: slideIn 0.25s ease-out; }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .md-preview h1 { font-size: 1.5rem; font-weight: 700; margin: 1.25rem 0 0.75rem; color: var(--text); }
+    .md-preview h2 { font-size: 1.25rem; font-weight: 600; margin: 1rem 0 0.5rem; color: var(--text); }
+    .md-preview h3 { font-size: 1.1rem; font-weight: 600; margin: 0.75rem 0 0.4rem; color: var(--text-muted); }
+    .md-preview p { margin: 0.5rem 0; line-height: 1.7; color: var(--text); }
+    .md-preview ul, .md-preview ol { margin: 0.5rem 0; padding-left: 1.5rem; }
+    .md-preview li { margin: 0.25rem 0; line-height: 1.6; }
+    .md-preview table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+    .md-preview th, .md-preview td { border: 1px solid var(--border); padding: 0.5rem 0.75rem; text-align: left; }
+    .md-preview th { background: var(--surface-alt); font-weight: 600; }
+    .md-preview strong { font-weight: 600; }
+    .md-preview code { background: var(--surface-alt); padding: 0.15rem 0.4rem; border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-size: 0.875rem; }
+    .md-preview blockquote { border-left: 2px solid var(--border-strong); padding-left: 1rem; color: var(--text-muted); margin: 0.75rem 0; }
+    .md-preview img { display: block; max-width: 100%; height: auto; margin: 0.75rem auto; border: 1px solid var(--border); border-radius: 6px; padding: 4px; background: var(--surface-alt); }
+
+    .low-confidence { background: #fefce8; border-left: 2px solid #ca8a04; padding: 0.15rem 0.4rem; border-radius: 0 3px 3px 0; }
+
+    .custom-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 3px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }
+
+    .step-pulse { animation: pulse 2s ease-in-out infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .drop-zone { transition: border-color 120ms ease, background-color 120ms ease; }
+    .drop-zone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+    .drop-zone.disabled { opacity: 0.45; pointer-events: none; }
+
+    .md-editor { font-family: 'JetBrains Mono', monospace; font-size: 0.875rem; line-height: 1.6; resize: none; }
+    .confidence-bar { transition: width 0.5s ease-out; }
+
+    .tab-active   { color: var(--text); border-bottom: 2px solid var(--accent); }
+    .tab-inactive { color: var(--text-dim); border-bottom: 2px solid transparent; }
+    .tab-inactive:hover { color: var(--text-muted); }
+
+    .image-viewer img { max-width: 100%; height: auto; object-fit: contain; border: 1px solid var(--border); border-radius: 6px; }
+
+    .overlay { background: rgba(28, 25, 23, 0.32); }
+
+    /* When the action bar is visible inside the right column, give the panes
+       extra padding-bottom so the last lines clear the translucent bar. */
+    body.has-result-bar #previewPane,
+    body.has-result-bar #reasoningPanel,
+    body.has-result-bar #editPane { padding-bottom: 96px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col text-warm-900">
+
+  <!-- ───────────────────── Privacy Gate ───────────────────── -->
+  <div id="consentDialog" class="fixed inset-0 z-50 flex items-center justify-center overlay hidden">
+    <div class="bg-white rounded-xl border border-warm-200 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto custom-scroll">
+      <div class="p-7">
+        <div class="mb-4">
+          <span class="pill pill-accent mb-3">Required</span>
+          <h2 class="text-xl font-semibold text-warm-900 mt-3">Privacy &amp; consent</h2>
+          <p class="text-[12px] text-warm-500 mt-0.5">Read what happens to your image, then confirm to continue.</p>
+        </div>
+
+        <div class="rounded-lg border border-warm-200 bg-warm-50 p-4 mb-3 text-[13px] leading-relaxed text-warm-700">
+          <p class="font-semibold text-warm-900 mb-1">What happens to your image</p>
+          <ul class="list-disc pl-5 space-y-1">
+            <li><strong>Full mode</strong> sends the image to OpenAI&rsquo;s GPT-4o API. Their data-usage policies apply.</li>
+            <li><strong>Local-only</strong> never leaves this machine; uses Tesseract OCR (lower quality on handwriting).</li>
+            <li>Memory stores a hash and document features only &mdash; never raw image or text.</li>
+            <li>Uploads are deleted on shutdown, or whenever you press &ldquo;Clear all&rdquo;.</li>
+          </ul>
+        </div>
+
+        <div class="rounded-lg border border-warm-200 bg-white p-4 mb-4 text-[13px] leading-relaxed text-warm-700">
+          <p class="font-semibold text-warm-900 mb-1">Your rights</p>
+          <ul class="list-disc pl-5 space-y-1">
+            <li>Toggle <strong>local-only</strong> from the header at any time.</li>
+            <li>Press <strong>STOP</strong> to halt a run at the next step boundary.</li>
+            <li><strong>Erase everything</strong> from the Your Data panel.</li>
+            <li>Inspect every reasoning step in the Reasoning tab or audit log.</li>
+          </ul>
+          <p class="text-[11px] text-warm-500 mt-2 italic">ACM 1.6 / 1.7 · GDPR Art. 5 &amp; 17 · PECA 2016.</p>
+        </div>
+
+        <div class="space-y-2 mb-5">
+          <label class="flex items-start gap-2 cursor-pointer">
+            <input type="checkbox" id="consentOwnRights" class="mt-1 w-4 h-4 accent-sienna-600 cursor-pointer" onchange="updateConsentButton()">
+            <span class="text-[13px] text-warm-700 leading-relaxed">I have the <strong>right to process this image</strong> (mine, or with the owner&rsquo;s permission).</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer">
+            <input type="checkbox" id="consentThirdParty" class="mt-1 w-4 h-4 accent-sienna-600 cursor-pointer" onchange="updateConsentButton()">
+            <span class="text-[13px] text-warm-700 leading-relaxed">In <strong>Full mode</strong>, image data is sent to <strong>OpenAI</strong> &mdash; a third party.</span>
+          </label>
+          <label class="flex items-start gap-2 cursor-pointer">
+            <input type="checkbox" id="consentRights" class="mt-1 w-4 h-4 accent-sienna-600 cursor-pointer" onchange="updateConsentButton()">
+            <span class="text-[13px] text-warm-700 leading-relaxed">I have read the <strong>Your rights</strong> section above.</span>
+          </label>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <button id="consentAcceptFull" onclick="acceptConsent('full')" disabled
+                  class="w-full py-3 px-4 bg-warm-900 text-white rounded-lg text-[13px] font-medium hover:bg-warm-800 transition-colors disabled:bg-warm-200 disabled:text-warm-400 disabled:cursor-not-allowed">
+            Continue with Full mode
+          </button>
+          <button id="consentAcceptLocal" onclick="acceptConsent('local_only')"
+                  class="w-full py-2.5 px-4 bg-white text-warm-700 border border-warm-200 rounded-lg text-[13px] font-medium hover:bg-warm-50 transition-colors">
+            Continue local-only
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───────────────────── Your Data Modal ───────────────────── -->
+  <div id="dataModal" class="fixed inset-0 z-40 flex items-center justify-center overlay hidden">
+    <div class="bg-white rounded-xl border border-warm-200 max-w-lg w-full mx-4 p-7">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-lg font-semibold text-warm-900">Your data</h2>
+        <button onclick="closeDataModal()" class="text-warm-400 hover:text-warm-700 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <p class="text-[13px] text-warm-600 leading-relaxed mb-4">Everything stored on this server about you.</p>
+      <div id="dataInventory" class="space-y-2 mb-4">
+        <div class="text-[12px] text-warm-400 italic">Loading…</div>
+      </div>
+      <div class="border-t border-warm-100 pt-4">
+        <p class="text-[12px] text-warm-600 mb-3">
+          <strong class="text-warm-900">Erase everything.</strong> Uploads, outputs, audit logs, memory, consent. Permanent.
+        </p>
+        <div class="flex gap-2">
+          <button onclick="refreshInventory()" class="flex-1 px-3 py-2 text-[12px] bg-white border border-warm-200 text-warm-700 rounded-lg hover:bg-warm-50 transition-colors">Refresh</button>
+          <button onclick="clearAllData()" class="flex-1 px-3 py-2 text-[12px] bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors">Clear all data</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───────────────────── Settings Modal ───────────────────── -->
+  <div id="settingsModal" class="fixed inset-0 z-40 flex items-center justify-center overlay hidden">
+    <div class="bg-white rounded-xl border border-warm-200 max-w-2xl w-full mx-4 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between px-7 py-4 border-b border-warm-100">
+        <div>
+          <h2 class="text-lg font-semibold text-warm-900">Settings</h2>
+          <p class="text-[12px] text-warm-500 mt-0.5">Preferences are saved on this device only.</p>
+        </div>
+        <button onclick="closeSettings()" class="text-warm-400 hover:text-warm-700 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto custom-scroll px-7 py-5 space-y-7">
+        <section>
+          <h3 class="text-[10px] font-mono uppercase tracking-wider text-warm-500 mb-2.5">Privacy mode</h3>
+          <div class="space-y-2">
+            <label class="flex items-start gap-3 p-3 border border-warm-200 rounded-lg cursor-pointer hover:bg-warm-50 transition-colors">
+              <input type="radio" name="settings-mode" value="full" id="settingsModeFull" class="mt-1 w-4 h-4 accent-sienna-600 cursor-pointer" onchange="onSettingsModeChange()">
+              <div class="flex-1 min-w-0">
+                <div class="text-[13px] font-medium text-warm-900">Full mode</div>
+                <div class="text-[11.5px] text-warm-500 mt-0.5">Uses GPT-4o vision via OpenAI. Best accuracy on handwriting and equations.</div>
+              </div>
+            </label>
+            <label class="flex items-start gap-3 p-3 border border-warm-200 rounded-lg cursor-pointer hover:bg-warm-50 transition-colors">
+              <input type="radio" name="settings-mode" value="local_only" id="settingsModeLocal" class="mt-1 w-4 h-4 accent-sienna-600 cursor-pointer" onchange="onSettingsModeChange()">
+              <div class="flex-1 min-w-0">
+                <div class="text-[13px] font-medium text-warm-900">Local-only</div>
+                <div class="text-[11.5px] text-warm-500 mt-0.5">Tesseract OCR only. Nothing leaves this machine. Lower accuracy on handwriting.</div>
+              </div>
+            </label>
+          </div>
+          <button onclick="resetConsent()" class="mt-3 text-[11.5px] text-sienna-700 hover:underline">Re-show privacy gate &amp; require re-consent</button>
+        </section>
+
+        <section>
+          <h3 class="text-[10px] font-mono uppercase tracking-wider text-warm-500 mb-2.5">Workflow</h3>
+          <div class="space-y-2">
+            <label class="flex items-center justify-between gap-3 p-3 border border-warm-200 rounded-lg cursor-pointer hover:bg-warm-50 transition-colors">
+              <div class="flex-1 min-w-0">
+                <div class="text-[13px] font-medium text-warm-900">Auto-switch to preview after extraction</div>
+                <div class="text-[11.5px] text-warm-500 mt-0.5">Jump from Reasoning to Preview as soon as the agent finishes.</div>
+              </div>
+              <input type="checkbox" id="settingsAutoPreview" class="w-4 h-4 accent-sienna-600 cursor-pointer flex-shrink-0">
+            </label>
+            <label class="flex items-center justify-between gap-3 p-3 border border-warm-200 rounded-lg cursor-pointer hover:bg-warm-50 transition-colors">
+              <div class="flex-1 min-w-0">
+                <div class="text-[13px] font-medium text-warm-900">Show limitations notice on every run</div>
+                <div class="text-[11.5px] text-warm-500 mt-0.5">Reminds you that handwriting accuracy varies. Off by default after first run.</div>
+              </div>
+              <input type="checkbox" id="settingsBiasAlways" class="w-4 h-4 accent-sienna-600 cursor-pointer flex-shrink-0">
+            </label>
+            <div class="flex items-center justify-between gap-3 p-3 border border-warm-200 rounded-lg">
+              <div class="flex-1 min-w-0">
+                <div class="text-[13px] font-medium text-warm-900">Review-needed threshold</div>
+                <div class="text-[11.5px] text-warm-500 mt-0.5">Confidence below this triggers the review banner.</div>
+              </div>
+              <div class="flex items-center gap-1 flex-shrink-0">
+                <input type="number" id="settingsThreshold" min="0" max="100" step="5" class="w-16 px-2 py-1 text-[12px] border border-warm-200 rounded-md text-right text-warm-900">
+                <span class="text-[12px] text-warm-500">%</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h3 class="text-[10px] font-mono uppercase tracking-wider text-warm-500 mb-2.5">Exports</h3>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-3 p-3 border border-warm-200 rounded-lg">
+              <div class="flex-1 min-w-0">
+                <div class="text-[13px] font-medium text-warm-900">Default licence footer</div>
+                <div class="text-[11.5px] text-warm-500 mt-0.5">Stamped at the bottom of every export. Use only with permission.</div>
+              </div>
+              <select id="settingsLicence" class="px-2 py-1 text-[12px] border border-warm-200 rounded-md bg-white text-warm-700 flex-shrink-0">
+                <option value="none">None</option>
+                <option value="arr">© All rights reserved</option>
+                <option value="cc-by">CC BY 4.0</option>
+                <option value="cc-by-sa">CC BY-SA 4.0</option>
+                <option value="cc0">CC0 (public domain)</option>
+              </select>
+            </div>
+            <div class="flex items-center justify-between gap-3 p-3 border border-warm-200 rounded-lg">
+              <div class="flex-1 min-w-0">
+                <div class="text-[13px] font-medium text-warm-900">Default download format</div>
+                <div class="text-[11.5px] text-warm-500 mt-0.5">Highlighted in the download row after each run.</div>
+              </div>
+              <select id="settingsDefaultFormat" class="px-2 py-1 text-[12px] border border-warm-200 rounded-md bg-white text-warm-700 flex-shrink-0">
+                <option value="docx">.docx</option>
+                <option value="md">.md</option>
+                <option value="txt">.txt</option>
+                <option value="html">.html</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h3 class="text-[10px] font-mono uppercase tracking-wider text-warm-500 mb-2.5">Memory &amp; data</h3>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="closeSettings(); openDataModal();" class="p-3 border border-warm-200 rounded-lg text-left hover:bg-warm-50 transition-colors">
+              <div class="text-[13px] font-medium text-warm-900">Your data</div>
+              <div class="text-[11.5px] text-warm-500 mt-0.5">Inventory &amp; full erasure</div>
+            </button>
+            <button type="button" onclick="closeSettings(); openTrustCenter();" class="p-3 border border-warm-200 rounded-lg text-left hover:bg-warm-50 transition-colors">
+              <div class="text-[13px] font-medium text-warm-900">Trust center</div>
+              <div class="text-[11.5px] text-warm-500 mt-0.5">Ethical theory · codes · risks</div>
+            </button>
+          </div>
+        </section>
+
+        <section class="border-t border-warm-100 pt-4 text-[11.5px] text-warm-500">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <span>DocuMind v2.0 · Phase 2 agentic OCR</span>
+            <span class="font-mono">Consent: <span id="settingsConsentVersion">2026-05-02-v2</span></span>
+          </div>
+        </section>
+      </div>
+      <div class="px-7 py-4 border-t border-warm-100 flex items-center justify-end gap-2">
+        <button onclick="closeSettings()" class="px-4 py-2 text-[13px] font-medium text-warm-700 bg-white border border-warm-200 rounded-md hover:bg-warm-50 transition-colors">Close</button>
+        <button onclick="saveSettings()" class="px-4 py-2 text-[13px] font-medium text-white bg-sienna-600 rounded-md hover:bg-sienna-700 transition-colors">Save preferences</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───────────────────── Validation Modal ───────────────────── -->
+  <div id="validationModal" class="fixed inset-0 z-40 flex items-center justify-center overlay hidden">
+    <div class="bg-white rounded-xl border border-warm-200 max-w-lg w-full mx-4 max-h-[90vh] flex flex-col">
+      <div class="flex items-start justify-between px-7 py-5 border-b border-warm-100">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span id="validationModalIcon" class="flex items-center justify-center w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex-shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+            </span>
+            <h2 id="validationModalTitle" class="text-base font-semibold text-warm-900">Pre-flight validation</h2>
+          </div>
+          <p id="validationModalSubtitle" class="text-[12px] text-warm-500 mt-1.5"></p>
+        </div>
+        <button onclick="closeValidationModal()" class="text-warm-400 hover:text-warm-700 transition-colors flex-shrink-0 ml-3">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="flex-1 overflow-y-auto custom-scroll px-7 py-5 space-y-2">
+        <div id="validationModalChecks" class="space-y-2"></div>
+        <div id="validationModalIssues" class="hidden border-t border-warm-100 pt-4 mt-4 space-y-3"></div>
+      </div>
+      <div class="px-7 py-3 border-t border-warm-100 flex items-center justify-end">
+        <button onclick="closeValidationModal()" class="px-4 py-2 text-[13px] font-medium text-warm-700 bg-white border border-warm-200 rounded-md hover:bg-warm-50 transition-colors">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───────────────────── Trust Center Modal ───────────────────── -->
+  <div id="trustModal" class="fixed inset-0 z-40 flex items-center justify-center overlay hidden">
+    <div class="bg-white rounded-xl border border-warm-200 max-w-5xl w-full mx-4 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between px-7 py-4 border-b border-warm-100">
+        <h2 class="text-lg font-semibold text-warm-900">Trust center</h2>
+        <button onclick="closeTrustCenter()" class="text-warm-400 hover:text-warm-700 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="flex flex-wrap items-center gap-x-1 px-5 border-b border-warm-100">
+        <button data-trust-tab="ethics"       onclick="switchTrustTab('ethics')"       class="trust-tab tab-active flex-shrink-0 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider">Ethical theory</button>
+        <button data-trust-tab="decision"     onclick="switchTrustTab('decision')"     class="trust-tab tab-inactive flex-shrink-0 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider">Decision process</button>
+        <button data-trust-tab="risks"        onclick="switchTrustTab('risks')"        class="trust-tab tab-inactive flex-shrink-0 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider">Risk register</button>
+        <button data-trust-tab="codes"        onclick="switchTrustTab('codes')"        class="trust-tab tab-inactive flex-shrink-0 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider">ACM / IEEE codes</button>
+        <button data-trust-tab="architecture" onclick="switchTrustTab('architecture')" class="trust-tab tab-inactive flex-shrink-0 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider">Architecture</button>
+        <button data-trust-tab="comparison"   onclick="switchTrustTab('comparison')"   class="trust-tab tab-inactive flex-shrink-0 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider">Phase 1 vs Phase 2</button>
+        <button data-trust-tab="contract"     onclick="switchTrustTab('contract')"     class="trust-tab tab-inactive flex-shrink-0 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider">Terms of Service</button>
+        <button data-trust-tab="legal"        onclick="switchTrustTab('legal')"        class="trust-tab tab-inactive flex-shrink-0 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider">Legal &amp; compliance</button>
+      </div>
+      <div class="flex-1 overflow-y-auto custom-scroll px-7 py-5 text-[13px] text-warm-700 leading-relaxed">
+
+        <section data-trust-pane="ethics">
+          <h3 class="text-sm font-semibold text-warm-900 mb-2">Which ethical theories drive this design?</h3>
+          <p class="mb-3"><strong>Utilitarianism</strong> &mdash; the greatest benefit for the greatest number. We default to GPT-4o because it produces dramatically more accurate transcriptions for handwritten and complex documents. We balance that with a hard opt-out (Local-only) for users whose privacy concerns outweigh accuracy.</p>
+          <p class="mb-3"><strong>Deontology (Kantian duty)</strong> &mdash; treat the user as an end, never merely as a means: never store the raw image, never store the extracted text, never silently send data without explicit consent, always log a reasoning step the user can audit, always honour STOP, always honour erasure.</p>
+          <p class="mb-3"><strong>Human-centred design.</strong> The agent is autonomous in its reasoning loop, but the user retains four hard levers at all times: STOP, edit, switch to local-only, erase everything.</p>
+          <p class="mb-1 font-semibold text-warm-900">Engagement-trap patterns we explicitly rejected</p>
+          <ul class="list-disc pl-5 mb-2">
+            <li>No infinite scroll, no rewards, no notifications &mdash; this is a tool, not a feed.</li>
+            <li>No "you might also like" suggestions on top of the user's content.</li>
+            <li>No metrics that incentivise the user to upload more (streaks, gamification).</li>
+          </ul>
+        </section>
+
+        <section data-trust-pane="decision" class="hidden">
+          <h3 class="text-sm font-semibold text-warm-900 mb-2">The 4-Step Ethical Decision Process &mdash; applied to one real choice</h3>
+          <p class="mb-3">The biggest decision in this project: <em>do we send the user&rsquo;s document to OpenAI&rsquo;s GPT-4o, or keep everything on-device?</em></p>
+          <ol class="space-y-3 list-decimal pl-5">
+            <li><strong>Identify the issue.</strong><p class="mt-1">Sending an image to a third-party API gives dramatically better OCR but means the user&rsquo;s data leaves their machine and lands in a vendor we don&rsquo;t control. (ACM 1.6, GDPR Art. 5)</p></li>
+            <li><strong>Analyse the stakeholders.</strong>
+              <ul class="list-disc pl-5 mt-1">
+                <li><em>The user</em> &mdash; wants accuracy; privacy expectations vary by document.</li>
+                <li><em>Original author</em> &mdash; may not have agreed to LLM processing.</li>
+                <li><em>OpenAI</em> &mdash; third party with own data-usage policies.</li>
+                <li><em>Society</em> &mdash; aggregate routing of personal documents through cloud LLMs has externalities.</li>
+              </ul>
+            </li>
+            <li><strong>Evaluate alternatives.</strong>
+              <div class="mt-1 grid grid-cols-3 gap-2">
+                <div class="border border-warm-200 rounded-lg p-2 text-[12px]"><strong>A. Cloud-only.</strong> Best accuracy. Worst privacy.</div>
+                <div class="border border-warm-200 rounded-lg p-2 text-[12px]"><strong>B. Local-only.</strong> Best privacy. Mediocre accuracy.</div>
+                <div class="border-2 border-sienna-400 rounded-lg p-2 text-[12px] bg-sienna-50"><strong>C. Cloud default, local opt-out, structured consent.</strong> Highest aggregate accuracy with a hard floor of user agency. The path we picked.</div>
+              </div>
+            </li>
+            <li><strong>Make a justified decision and document it.</strong><p class="mt-1">We picked option <strong>C</strong>: privacy gate spells out third-party flow, Local-only is one click away, audit log is downloadable, erasure works, IPR confirmation is explicit.</p></li>
+          </ol>
+        </section>
+
+        <section data-trust-pane="risks" class="hidden">
+          <h3 class="text-sm font-semibold text-warm-900 mb-3">Risks we identified &mdash; and what we did about each</h3>
+          <div class="space-y-2">
+            <div class="border border-warm-200 rounded-lg p-3"><div class="flex items-center justify-between"><strong class="text-warm-900">Data theft / unauthorised access</strong><span class="text-[10px] uppercase tracking-wider bg-red-50 text-red-700 px-2 py-0.5 rounded">High impact</span></div><p class="text-[12px] text-warm-600 mt-1"><strong>Mitigation:</strong> No account, no PII storage. Uploads auto-deleted on shutdown; user can wipe at any time.</p></div>
+            <div class="border border-warm-200 rounded-lg p-3"><div class="flex items-center justify-between"><strong class="text-warm-900">Misuse of third-party content</strong><span class="text-[10px] uppercase tracking-wider bg-amber-50 text-amber-700 px-2 py-0.5 rounded">Medium</span></div><p class="text-[12px] text-warm-600 mt-1"><strong>Mitigation:</strong> Privacy gate forces a structured "I have the right to process this image" confirmation.</p></div>
+            <div class="border border-warm-200 rounded-lg p-3"><div class="flex items-center justify-between"><strong class="text-warm-900">Over-automation / blind trust</strong><span class="text-[10px] uppercase tracking-wider bg-amber-50 text-amber-700 px-2 py-0.5 rounded">Medium</span></div><p class="text-[12px] text-warm-600 mt-1"><strong>Mitigation:</strong> Confidence is always visible; low-confidence regions highlighted; editable Markdown view; review banner above threshold.</p></div>
+            <div class="border border-warm-200 rounded-lg p-3"><div class="flex items-center justify-between"><strong class="text-warm-900">Hallucination / incorrect transcription</strong><span class="text-[10px] uppercase tracking-wider bg-amber-50 text-amber-700 px-2 py-0.5 rounded">Medium</span></div><p class="text-[12px] text-warm-600 mt-1"><strong>Mitigation:</strong> Tesseract baseline runs alongside GPT-4o for an independent confidence signal.</p></div>
+            <div class="border border-warm-200 rounded-lg p-3"><div class="flex items-center justify-between"><strong class="text-warm-900">Malicious uploads</strong><span class="text-[10px] uppercase tracking-wider bg-warm-100 text-warm-700 px-2 py-0.5 rounded">Low</span></div><p class="text-[12px] text-warm-600 mt-1"><strong>Mitigation:</strong> Pre-flight validation rejects non-image MIME types, files over 10 MB, and undecodable / extreme dimensions.</p></div>
+          </div>
+        </section>
+
+        <section data-trust-pane="codes" class="hidden">
+          <h3 class="text-sm font-semibold text-warm-900 mb-2">ACM / IEEE Code of Ethics &mdash; how we score ourselves</h3>
+          <p class="font-semibold text-warm-900 text-[13px] mb-1">Principles followed</p>
+          <ul class="list-disc pl-5 mb-3">
+            <li><strong>ACM 1.6 &mdash; Respect privacy.</strong> Local-only mode, data minimisation, structured consent, right to erasure.</li>
+            <li><strong>ACM 1.7 &mdash; Honor confidentiality.</strong> Memory stores hashes &amp; features, never raw content.</li>
+            <li><strong>ACM 2.5 &mdash; Give thorough &amp; objective evaluation.</strong> Confidence reported per run; low-confidence regions surfaced rather than hidden.</li>
+            <li><strong>ACM 1.2 &mdash; Avoid harm.</strong> STOP override, edit-before-export, audit log per run.</li>
+          </ul>
+          <p class="font-semibold text-warm-900 text-[13px] mb-1">Principles potentially in tension</p>
+          <ul class="list-disc pl-5 mb-3">
+            <li><strong>ACM 1.5 &mdash; Honor property rights.</strong> Mitigated by IPR confirmation but cannot be technically verified.</li>
+            <li><strong>IEEE 7.8.1 &mdash; Public safety/welfare.</strong> Sending to OpenAI is outside our control; Local-only is the opt-out path.</li>
+          </ul>
+        </section>
+
+        <section data-trust-pane="architecture" class="hidden">
+          <h3 class="text-sm font-semibold text-warm-900 mb-2">Agent profile</h3>
+          <div class="grid grid-cols-2 gap-2 mb-4">
+            <div class="border border-warm-200 rounded-lg p-3"><div class="text-[11px] uppercase tracking-wider text-warm-500">Agent type</div><div class="font-semibold text-warm-900 mt-0.5">Goal-based learning agent</div></div>
+            <div class="border border-warm-200 rounded-lg p-3"><div class="text-[11px] uppercase tracking-wider text-warm-500">Intelligence layer</div><div class="font-semibold text-warm-900 mt-0.5">GPT-4o vision + Tesseract OCR</div></div>
+            <div class="border border-warm-200 rounded-lg p-3"><div class="text-[11px] uppercase tracking-wider text-warm-500">Memory model</div><div class="font-semibold text-warm-900 mt-0.5">Short-term (per run) + long-term (JSON)</div></div>
+            <div class="border border-warm-200 rounded-lg p-3"><div class="text-[11px] uppercase tracking-wider text-warm-500">Autonomy level</div><div class="font-semibold text-warm-900 mt-0.5">Semi-autonomous</div></div>
+          </div>
+          <h3 class="text-sm font-semibold text-warm-900 mb-2">Operational loop</h3>
+          <div class="border border-warm-200 rounded-lg p-3 mb-3 text-[11px]">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono uppercase tracking-wider text-warm-600">
+              <span>Perceive</span><span class="text-warm-300">→</span><span>Interpret</span><span class="text-warm-300">→</span><span>Decide</span><span class="text-warm-300">→</span><span>Act</span><span class="text-warm-300">→</span><span>Reflect</span><span class="text-warm-300">↺</span><span>Learn</span>
+            </div>
+          </div>
+          <h3 class="text-sm font-semibold text-warm-900 mb-2">External tools the agent calls</h3>
+          <ul class="list-disc pl-5 text-[12px] space-y-1 mb-3">
+            <li><code>OpenCV</code> &mdash; preprocessing (grayscale, denoise, threshold, contrast, sharpen, deskew).</li>
+            <li><code>Tesseract</code> &mdash; baseline OCR + confidence signal.</li>
+            <li><code>OpenAI GPT-4o</code> &mdash; vision-based layout analysis &amp; transcription.</li>
+            <li><code>pandoc</code> + <code>python-docx</code> &mdash; Markdown → .docx with native equations.</li>
+          </ul>
+        </section>
+
+        <section data-trust-pane="comparison" class="hidden">
+          <h3 class="text-sm font-semibold text-warm-900 mb-2">Phase 1 vs Phase 2 &mdash; gap analysis</h3>
+          <div class="space-y-1.5 mb-5">
+            <div class="grid grid-cols-12 gap-2 items-start border border-warm-200 rounded-lg px-3 py-2"><div class="col-span-3 text-[12px] font-semibold text-warm-900">Perception</div><div class="col-span-4 text-[12px] text-red-700">Phase 1 only sees pixels — one Tesseract pass.</div><div class="col-span-5 text-[12px] text-emerald-700"><strong>Phase 2:</strong> GPT-4o classifies doc type, detects equations / tables / diagrams.</div></div>
+            <div class="grid grid-cols-12 gap-2 items-start border border-warm-200 rounded-lg px-3 py-2"><div class="col-span-3 text-[12px] font-semibold text-warm-900">Decision-making</div><div class="col-span-4 text-[12px] text-red-700">Phase 1 has no decisions — same preprocessing every time.</div><div class="col-span-5 text-[12px] text-emerald-700"><strong>Phase 2:</strong> Per-document plan, refined on retries.</div></div>
+            <div class="grid grid-cols-12 gap-2 items-start border border-warm-200 rounded-lg px-3 py-2"><div class="col-span-3 text-[12px] font-semibold text-warm-900">Memory / learning</div><div class="col-span-4 text-[12px] text-red-700">Phase 1 is stateless.</div><div class="col-span-5 text-[12px] text-emerald-700"><strong>Phase 2:</strong> JSON-backed long-term memory of (features, plan, success).</div></div>
+            <div class="grid grid-cols-12 gap-2 items-start border border-warm-200 rounded-lg px-3 py-2"><div class="col-span-3 text-[12px] font-semibold text-warm-900">Self-reflection</div><div class="col-span-4 text-[12px] text-red-700">Phase 1 has no notion of how well it did.</div><div class="col-span-5 text-[12px] text-emerald-700"><strong>Phase 2:</strong> Reflect step scores combined confidence; retries when below threshold.</div></div>
+            <div class="grid grid-cols-12 gap-2 items-start border border-warm-200 rounded-lg px-3 py-2"><div class="col-span-3 text-[12px] font-semibold text-warm-900">Human-in-the-loop</div><div class="col-span-4 text-[12px] text-red-700">Phase 1 has nothing to interrupt.</div><div class="col-span-5 text-[12px] text-emerald-700"><strong>Phase 2:</strong> STOP, edit-before-export, Local-only, full erasure.</div></div>
+          </div>
+        </section>
+
+        <section data-trust-pane="contract" class="hidden">
+          <h3 class="text-sm font-semibold text-warm-900 mb-2">Terms of Service</h3>
+          <ol class="list-decimal pl-5 space-y-2 text-[12.5px]">
+            <li><strong>What we provide.</strong> Best-effort agentic OCR-to-Word service. Output is not guaranteed perfect; verify before relying on it.</li>
+            <li><strong>What you confirm when you upload.</strong> You have the right to process the image; you understand third-party data flows in Full mode; you have read the rights section.</li>
+            <li><strong>Your output, your IP.</strong> The Markdown / .docx / .txt / .html the system produces from your image is yours.</li>
+            <li><strong>Our liability.</strong> Provided as-is for an academic project. Not authoritative for legal, medical, or financial decisions.</li>
+            <li><strong>Acceptable use.</strong> No copyrighted material you don&rsquo;t own. No probing for vulnerabilities without coordinated disclosure.</li>
+            <li><strong>Termination.</strong> Wipe data anytime from "Your Data → Clear all". STOP halts processing immediately.</li>
+            <li><strong>Changes to these terms.</strong> Material updates invalidate the consent record; the privacy gate re-appears for re-consent.</li>
+          </ol>
+        </section>
+
+        <section data-trust-pane="legal" class="hidden">
+          <h3 class="text-sm font-semibold text-warm-900 mb-2">Legal &amp; compliance map</h3>
+          <ul class="list-disc pl-5 mb-3 space-y-1.5">
+            <li><strong>GDPR Art. 5 &mdash; Data minimisation.</strong> We persist hashes and features, never raw content. Uploads deleted on shutdown.</li>
+            <li><strong>GDPR Art. 17 &mdash; Right to erasure.</strong> "Your Data → Clear all" deletes everything.</li>
+            <li><strong>PECA 2016 &mdash; Sec 13.</strong> No identity data is collected.</li>
+            <li><strong>PECA 2016 &mdash; Sec 21.</strong> Pre-upload IPR confirmation required.</li>
+            <li><strong>Vulnerability disclosure.</strong> Private disclosure preferred. We will not pursue researchers acting in good faith.</li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ───────────────────── Header ───────────────────── -->
+  <header class="flex-shrink-0 bg-sienna-700 text-white">
+    <div class="max-w-[1600px] mx-auto px-6 py-5 flex items-center justify-between gap-4">
+      <h1 class="text-[25px] font-bold tracking-tight">DocuMind - An Agentic OCR</h1>
+      <div class="flex items-center gap-1.5">
+        <button onclick="openTrustCenter()" title="Ethical theory, decision process, codes, risks"
+                class="px-3.5 py-2 text-[12.5px] font-medium text-white/90 rounded-md hover:bg-white/10 transition-colors flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6l8-3z"/>
+          </svg>
+          Trust center
+        </button>
+        <button onclick="openDataModal()" title="What we store about you · erase everything"
+                class="px-3.5 py-2 text-[12.5px] font-medium text-white/90 rounded-md hover:bg-white/10 transition-colors flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+            <ellipse cx="12" cy="6" rx="8" ry="2.5"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6v6c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5V6M4 12v6c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-6"/>
+          </svg>
+          Your data
+        </button>
+        <button onclick="openSettings()" title="Preferences · privacy mode · workflow · exports"
+                class="px-3.5 py-2 text-[12.5px] font-medium text-white/90 rounded-md hover:bg-white/10 transition-colors flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+          </svg>
+          Settings
+        </button>
+        <span class="w-px h-7 bg-white/25 mx-2"></span>
+        <label class="flex items-center gap-2.5 cursor-pointer select-none px-2.5 py-2 rounded-md hover:bg-white/10 transition-colors">
+          <div class="relative">
+            <input type="checkbox" id="localOnlyToggle" class="sr-only peer" onchange="onLocalOnlyChange()">
+            <div class="w-9 h-5 bg-white/25 rounded-full peer-checked:bg-emerald-400 transition-colors"></div>
+            <div class="absolute left-0.5 top-[2px] w-4 h-4 bg-white rounded-full shadow-sm peer-checked:translate-x-4 transition-transform"></div>
+          </div>
+          <span class="text-[12.5px] text-white/90">Local-only</span>
+        </label>
+        <div id="memoryBadge" class="hidden items-center gap-1.5 ml-1">
+          <span class="pill" style="background:rgba(255,255,255,0.95);"><span id="memoryCount">0 memories</span></span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ───────────────────── Main ───────────────────── -->
+  <main class="flex-1 flex flex-col max-w-[1600px] w-full mx-auto px-6 py-6 gap-4 min-h-0">
+
+    <!-- Empty state -->
+    <div id="emptyState" class="flex-1 flex items-center justify-center min-h-[70vh]">
+      <div class="w-full max-w-xl text-center">
+        <span class="pill pill-accent mb-5">Phase 2 · Agentic</span>
+        <h1 class="text-[28px] font-semibold text-warm-900 mb-2 leading-tight tracking-tight">Handwriting to Word.</h1>
+        <p class="text-[14px] text-warm-500 mb-7 max-w-md mx-auto">A learning agent that perceives, decides, acts, and reflects &mdash; with you in the loop.</p>
+        <div id="dropZone" class="drop-zone disabled cursor-pointer rounded-xl bg-white border border-dashed border-warm-300 hover:border-sienna-600 transition-colors p-10 mb-8"
+             onclick="document.getElementById('fileInput').click()">
+          <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="handleFile(this.files[0])">
+          <div class="flex flex-col items-center gap-2.5">
+            <svg class="w-8 h-8 text-warm-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+            </svg>
+            <div>
+              <p class="text-[14px] font-medium text-warm-800" id="dropZoneTitle">Drop an image, or click to browse</p>
+              <p class="text-[12px] text-warm-400 mt-1" id="dropZoneSubtitle">JPG, PNG, WEBP &middot; up to 10 MB</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Working state -->
+    <div id="workingState" class="hidden flex-1 flex flex-col gap-4 min-h-0">
+
+      <!-- Action bar -->
+      <div id="actionBar" class="flex-shrink-0 flex items-center gap-3 bg-white rounded-lg border border-warm-200 px-4 py-3 flex-wrap">
+        <img id="thumbPreview" class="w-10 h-10 object-cover rounded-md border border-warm-200 flex-shrink-0" src="" alt="">
+        <div class="min-w-0 flex-shrink">
+          <p class="text-[13px] font-medium text-warm-900 truncate" id="fileName"></p>
+          <p class="text-[11px] text-warm-500" id="fileSize"></p>
+        </div>
+
+        <span id="validationCard" class="hidden pill cursor-pointer flex-shrink-0"
+              onclick="openValidationDetails()" title="Click for the full pre-flight validation report">
+          <span id="validationSummary">Validating&hellip;</span>
+        </span>
+
+        <div id="confidenceRing" class="hidden items-center gap-2.5 flex-shrink-0 pl-1">
+          <span class="hidden sm:block w-px h-9 bg-warm-200"></span>
+          <div class="relative w-11 h-11">
+            <svg class="w-11 h-11 -rotate-90" viewBox="0 0 36 36">
+              <circle cx="18" cy="18" r="15.9155" fill="none" stroke="#e7e5e4" stroke-width="2.6"/>
+              <circle id="confRingFill" cx="18" cy="18" r="15.9155" fill="none" stroke="#10b981" stroke-width="2.6"
+                      stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round"
+                      style="transition: stroke-dashoffset .5s ease, stroke .25s ease;"/>
+            </svg>
+            <span id="confRingPct" class="absolute inset-0 flex items-center justify-center text-[10px] font-mono font-semibold text-warm-700">—</span>
+          </div>
+          <div class="flex flex-col leading-tight">
+            <span class="text-[12px] font-medium text-warm-900"><span id="confRingLabel">—</span>% confidence</span>
+            <span id="reviewItemsLabel" class="text-[10.5px] text-warm-500"></span>
+          </div>
+        </div>
+
+        <div class="ml-auto flex items-center gap-1.5 flex-wrap">
+          <button onclick="resetToUpload()" title="Upload a different image"
+                  class="px-3 py-1.5 text-[12px] font-medium text-warm-600 hover:bg-warm-100 rounded-md transition-colors inline-flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1M16 8l-4-4-4 4M12 4v12"/>
+            </svg>
+            Upload new
+          </button>
+          <button onclick="runBaseline()" title="Run the classical Tesseract baseline (Phase 1)"
+                  class="px-3 py-1.5 text-[12px] font-medium text-warm-700 bg-white border border-warm-200 hover:bg-warm-50 rounded-md transition-colors inline-flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h16"/>
+            </svg>
+            Baseline
+          </button>
+          <button onclick="runAgent()" id="runAgentBtn" title="Run the agentic OCR pipeline (Phase 2)"
+                  class="px-4 py-1.5 text-[12.5px] font-medium text-white bg-sienna-600 hover:bg-sienna-700 rounded-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v6h6M20 20v-6h-6"/>
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20 10A8 8 0 006.34 5.34M4 14a8 8 0 0013.66 4.66"/>
+            </svg>
+            <span id="runAgentLabel">Run agent</span>
+          </button>
+          <button onclick="cancelAgent()" id="stopAgentBtn" style="display:none"
+                  class="px-3 py-1.5 text-[12px] font-medium text-white bg-red-600 hover:bg-red-700 rounded-md transition-colors inline-flex items-center gap-1.5">
+            <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
+            Stop
+          </button>
+        </div>
+      </div>
+
+      <!-- Bias notice -->
+      <div id="biasNotice" class="hidden flex-shrink-0 bg-white border border-amber-200 rounded-lg px-3 py-1.5 flex items-center gap-2">
+        <span class="w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0"></span>
+        <p class="flex-1 text-[11px] text-warm-700 leading-snug truncate">
+          <strong class="text-warm-900">Limitations:</strong> accuracy degrades on cursive, low-contrast, or non-English text. Verify before relying on the output.
+        </p>
+        <button onclick="document.getElementById('biasNotice').classList.add('hidden');"
+                title="Dismiss" class="text-warm-400 hover:text-warm-700 text-[16px] leading-none flex-shrink-0">×</button>
+      </div>
+
+      <!-- Work area: viewport-clamped so right column bottom (action bar) is always reachable -->
+      <div id="workArea" class="grid gap-4 min-h-[440px]" style="grid-template-columns: 2fr 3fr; height: calc(100vh - 224px);">
+
+        <!-- Left: source image -->
+        <div class="bg-white rounded-lg border border-warm-200 flex flex-col overflow-hidden min-h-0">
+          <div class="px-5 py-3 border-b border-warm-200 flex items-center justify-between flex-shrink-0">
+            <h2 class="text-[10px] font-mono uppercase tracking-[0.15em] text-warm-500">Source</h2>
+            <span class="text-[10px] text-warm-400 font-mono" id="imageDimensions"></span>
+          </div>
+          <div class="flex-1 overflow-auto custom-scroll image-viewer flex items-start justify-center p-5 min-h-0">
+            <img id="fullImagePreview" src="" alt="Uploaded document" class="rounded">
+          </div>
+        </div>
+
+        <!-- Right: tabs + sticky action bar overlaying column bottom -->
+        <div class="relative bg-white rounded-lg border border-warm-200 flex flex-col overflow-hidden min-h-0">
+          <div class="px-5 border-b border-warm-200 flex items-center justify-between flex-shrink-0">
+            <div class="flex items-center gap-0">
+              <button onclick="switchTab('baseline')" id="tabBaseline" class="tab-inactive px-3 py-3 text-[10px] font-mono font-semibold uppercase tracking-[0.15em] transition-colors flex items-center gap-1.5">
+                <span>Baseline</span>
+                <span id="baselineTabBadge" class="hidden text-[9px] px-1.5 py-0.5 rounded-full bg-warm-100 text-warm-600 font-medium tracking-normal normal-case">Phase 1</span>
+              </button>
+              <button onclick="switchTab('reasoning')" id="tabReasoning" class="tab-active px-3 py-3 text-[10px] font-mono font-semibold uppercase tracking-[0.15em] transition-colors">
+                <span class="flex items-center gap-1.5">
+                  <span class="w-1.5 h-1.5 rounded-full bg-sienna-600 step-pulse" id="agentStatusDot"></span>
+                  Reasoning
+                </span>
+              </button>
+              <button onclick="switchTab('preview')" id="tabPreview" class="tab-inactive px-3 py-3 text-[10px] font-mono font-semibold uppercase tracking-[0.15em] transition-colors">Phase 2</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] text-warm-400 font-mono" id="stepCounter"></span>
+            </div>
+          </div>
+
+          <div id="reviewBanner" class="hidden px-4 py-2 bg-amber-50 border-b border-amber-200">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-1.5 h-1.5 rounded-full bg-amber-500 flex-shrink-0"></span>
+                <p class="text-[11px] text-warm-800"><strong class="text-warm-900">Review needed.</strong> Low-confidence regions detected.</p>
+              </div>
+              <button onclick="confirmEdit()" class="text-[11px] px-3 py-1 bg-warm-900 text-white rounded-md hover:bg-warm-800 transition-colors whitespace-nowrap ml-3">Confirm</button>
+            </div>
+          </div>
+
+          <div id="reasoningPanel" class="flex-1 overflow-y-auto custom-scroll p-5 space-y-2">
+            <div class="text-sm text-warm-400 text-center py-12">Agent reasoning will appear here…</div>
+          </div>
+
+          <div id="previewPane" class="hidden flex-1 overflow-y-auto custom-scroll p-6 md-preview"></div>
+
+          <textarea id="editPane" class="hidden flex-1 p-6 md-editor text-warm-800 bg-white border-0 outline-none custom-scroll" oninput="updatePreviewFromEdit()"></textarea>
+
+          <!-- Baseline pane — shows raw Tesseract OCR output as a Phase 1 comparison -->
+          <div id="baselinePane" class="hidden flex-1 flex flex-col overflow-hidden">
+            <div class="px-5 py-3 border-b border-warm-100 flex items-center justify-between flex-wrap gap-2 flex-shrink-0">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="text-[10px] font-mono uppercase tracking-[0.15em] text-warm-500">Tesseract OCR</span>
+                <span id="baselineStatusLine" class="text-[11px] text-warm-400 truncate">Independent confidence signal · Phase 1</span>
+              </div>
+              <div class="flex items-center gap-2 flex-shrink-0">
+                <span id="baselineWordCount" class="text-[10px] text-warm-400 font-mono"></span>
+                <span id="baselineConfidence" class="hidden text-[10px] font-mono font-medium px-1.5 py-0.5 rounded">—</span>
+                <a id="baselineDownload" href="#" target="_blank" class="hidden text-[11px] px-2.5 py-1 rounded-md bg-warm-900 text-white hover:bg-warm-800 transition-colors">.docx</a>
+              </div>
+            </div>
+            <pre id="baselineText" class="flex-1 overflow-y-auto custom-scroll text-[12.5px] leading-relaxed text-warm-700 bg-warm-50 whitespace-pre-wrap p-5 m-0">Click <strong>Baseline</strong> in the action bar to run Tesseract OCR on this image and see the Phase 1 output here.</pre>
+          </div>
+
+          <!-- Sticky action bar — overlays bottom of right column only -->
+          <div id="resultFooter" class="hidden absolute bottom-0 left-0 right-0 z-20 bg-white/95 backdrop-blur border-t border-warm-200 px-4 py-3 flex items-center gap-2 flex-wrap"
+               style="box-shadow: 0 -4px 18px -10px rgba(28,25,23,0.18);">
+            <button id="toggleEditBtn" onclick="toggleEdit()"
+                    class="text-[12px] px-3 py-1.5 rounded-md bg-white border border-warm-200 hover:bg-warm-50 text-warm-700 transition-colors inline-flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16 4l4 4-12 12H4v-4L16 4z"/>
+              </svg>
+              Edit
+            </button>
+            <span id="approvedBadge" class="hidden pill pill-success"><span id="approvedTime">Approved</span></span>
+            <div id="downloadGroup" class="flex items-center gap-1 flex-wrap">
+              <button id="licenseToggle" type="button" onclick="toggleLicensePicker()"
+                      title="Stamp a licence footer onto every export."
+                      class="text-[11px] px-2 py-1 rounded-md border border-warm-200 text-warm-500 hover:bg-warm-50 transition-colors">+ Licence</button>
+              <select id="licenseSelect" class="hidden text-[11px] px-1.5 py-1 rounded-md border border-warm-200 text-warm-600 bg-white">
+                <option value="none">No licence footer</option>
+                <option value="arr">© All rights reserved</option>
+                <option value="cc-by">CC BY 4.0</option>
+                <option value="cc-by-sa">CC BY-SA 4.0</option>
+                <option value="cc0">CC0 (public domain)</option>
+              </select>
+              <span class="text-[10px] text-warm-400 font-mono uppercase tracking-wider px-1 self-center">Download</span>
+              <button onclick="downloadMd()"   title="Markdown" class="text-[11px] px-2 py-1 rounded-md border border-warm-200 text-warm-600 hover:bg-warm-50 transition-colors">.md</button>
+              <button onclick="downloadTxt()"  title="Plain text" class="text-[11px] px-2 py-1 rounded-md border border-warm-200 text-warm-600 hover:bg-warm-50 transition-colors">.txt</button>
+              <button onclick="downloadHtml()" title="Standalone HTML" class="text-[11px] px-2 py-1 rounded-md border border-warm-200 text-warm-600 hover:bg-warm-50 transition-colors">.html</button>
+              <button onclick="downloadDocx()" title="Word document" class="text-[11.5px] font-medium px-2.5 py-1 rounded-md bg-warm-900 text-white hover:bg-warm-800 transition-colors">.docx</button>
+              <button id="downloadLogBtn" onclick="downloadAuditLog()" title="Audit log JSONL" class="hidden text-[11px] px-2 py-1 rounded-md border border-warm-200 text-warm-600 hover:bg-warm-50 transition-colors">audit log</button>
+            </div>
+            <button id="approveBtn" onclick="approveOutput()" title="Mark as reviewed and approved"
+                    class="ml-auto text-[13px] px-4 py-1.5 rounded-md bg-emerald-600 text-white hover:bg-emerald-700 transition-colors inline-flex items-center gap-1.5 font-semibold">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>
+              Approve
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- ───────────────────── Footer ───────────────────── -->
+  <footer class="flex-shrink-0 mt-10 bg-warm-50 border-t border-warm-200">
+    <div class="max-w-[1600px] mx-auto px-6 py-10">
+      <div class="grid gap-10 mb-10 grid-cols-1 md:grid-cols-4">
+        <div class="md:col-span-1">
+          <h3 class="text-[18px] font-semibold text-warm-900 tracking-tight mb-2">DocuMind</h3>
+          <p class="text-[12.5px] text-warm-600 leading-relaxed mb-4 max-w-[28ch]">A goal-based agent for handwriting-to-Word transcription &mdash; perceives, decides, acts, reflects, with you in the loop.</p>
+          <div class="flex flex-col gap-1 text-[10.5px] font-mono uppercase tracking-wider text-warm-400">
+            <span>Version 2.0 &middot; Phase 2 agentic</span>
+            <span>Consent <span id="footerConsentVersion">2026-05-02-v2</span></span>
+          </div>
+        </div>
+        <div>
+          <h4 class="text-[10.5px] font-mono uppercase tracking-wider text-warm-400 mb-3">Product</h4>
+          <ul class="space-y-2 text-[12.5px] text-warm-700">
+            <li><button onclick="openTrustCenter(); switchTrustTab('architecture');" class="hover:text-sienna-700 transition-colors">How it works</button></li>
+            <li><button onclick="openTrustCenter(); switchTrustTab('comparison');" class="hover:text-sienna-700 transition-colors">Phase 1 vs Phase 2</button></li>
+            <li><button onclick="openSettings();" class="hover:text-sienna-700 transition-colors">Settings &amp; preferences</button></li>
+            <li><a href="#" onclick="resetToUpload(); return false;" class="hover:text-sienna-700 transition-colors">Upload an image</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="text-[10.5px] font-mono uppercase tracking-wider text-warm-400 mb-3">Privacy &amp; trust</h4>
+          <ul class="space-y-2 text-[12.5px] text-warm-700">
+            <li><button onclick="openTrustCenter(); switchTrustTab('ethics');" class="hover:text-sienna-700 transition-colors">Ethical theory</button></li>
+            <li><button onclick="openTrustCenter(); switchTrustTab('decision');" class="hover:text-sienna-700 transition-colors">Decision process</button></li>
+            <li><button onclick="openTrustCenter(); switchTrustTab('risks');" class="hover:text-sienna-700 transition-colors">Risk register</button></li>
+            <li><button onclick="openDataModal();" class="hover:text-sienna-700 transition-colors">Your data &amp; erasure</button></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="text-[10.5px] font-mono uppercase tracking-wider text-warm-400 mb-3">Legal &amp; compliance</h4>
+          <ul class="space-y-2 text-[12.5px] text-warm-700">
+            <li><button onclick="openTrustCenter(); switchTrustTab('codes');" class="hover:text-sienna-700 transition-colors">ACM / IEEE codes</button></li>
+            <li><button onclick="openTrustCenter(); switchTrustTab('legal');" class="hover:text-sienna-700 transition-colors">GDPR &amp; PECA 2016</button></li>
+            <li><button onclick="openTrustCenter(); switchTrustTab('contract');" class="hover:text-sienna-700 transition-colors">Terms of Service</button></li>
+            <li><button onclick="openTrustCenter(); switchTrustTab('legal');" class="hover:text-sienna-700 transition-colors">Vulnerability disclosure</button></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="border-t border-warm-200 pt-5 mb-5">
+        <div class="flex items-start justify-between gap-6 flex-wrap">
+          <div class="flex flex-col gap-2 min-w-0">
+            <span class="text-[10px] font-mono uppercase tracking-wider text-warm-400">Safeguards in effect</span>
+            <div class="flex items-center gap-4 text-[11.5px] flex-wrap text-warm-600">
+              <span id="safeguardConsent" class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-warm-300"></span>Consent</span>
+              <span id="safeguardPrivacy" class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-warm-300"></span>Privacy</span>
+              <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Validation</span>
+              <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Audit log</span>
+              <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>HITL</span>
+              <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Erasure</span>
+            </div>
+          </div>
+          <div class="flex flex-col gap-2 items-start md:items-end">
+            <span class="text-[10px] font-mono uppercase tracking-wider text-warm-400">Aligned with</span>
+            <span class="text-[11.5px] font-mono text-warm-600 tracking-wider">ACM 1.6 / 1.7 &middot; GDPR Art. 5, 17 &middot; PECA 2016</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="border-t border-warm-200 pt-5 flex items-center justify-between text-[11px] text-warm-500 flex-wrap gap-3">
+        <span>&copy; 2026 DocuMind &middot; Academic project &middot; uploads auto-deleted on shutdown</span>
+        <span class="text-warm-400 font-mono">Built with FastAPI &middot; OpenAI GPT-4o &middot; Tesseract &middot; OpenCV</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // ── State ──
+    let selectedFile = null;
+    let selectedFileUrl = '';
+    let currentMarkdown = '';
+    let currentDocxUrl = '';
+    let currentMdUrl = '';
+    let currentImageHash = '';
+    let isEditing = false;
+    let stepCount = 0;
+    let activeTab = 'reasoning';
+    let consentGranted = false;
+    let runToken = '';
+    let agentRunning = false;
+    let biasNoticeShown = false;
+    let currentRunId = '';
+    let lastBaselineWords = null;
+    let lastBaselineConfidence = null;
+    let lastAgentWords = null;
+    let lastAgentConfidence = null;
+    let lastValidation = null;
+
+    // ── Tabs (right panel) ──
+    function switchTab(tab) {
+      activeTab = tab;
+      const reasoning = document.getElementById('reasoningPanel');
+      const preview = document.getElementById('previewPane');
+      const editPane = document.getElementById('editPane');
+      const baselinePane = document.getElementById('baselinePane');
+      const tabR = document.getElementById('tabReasoning');
+      const tabP = document.getElementById('tabPreview');
+      const tabB = document.getElementById('tabBaseline');
+      const cls = 'px-3 py-3 text-[10px] font-mono font-semibold uppercase tracking-[0.15em] transition-colors';
+      const tabBcls = cls + ' flex items-center gap-1.5';
+
+      // Hide all panes by default; reveal the active one below.
+      reasoning.classList.add('hidden');
+      preview.classList.add('hidden');
+      editPane.classList.add('hidden');
+      baselinePane.classList.add('hidden');
+      tabR.className = 'tab-inactive ' + cls;
+      tabP.className = 'tab-inactive ' + cls;
+      tabB.className = 'tab-inactive ' + tabBcls;
+
+      if (tab === 'reasoning') {
+        reasoning.classList.remove('hidden');
+        tabR.className = 'tab-active ' + cls;
+      } else if (tab === 'baseline') {
+        baselinePane.classList.remove('hidden');
+        baselinePane.classList.add('flex');
+        tabB.className = 'tab-active ' + tabBcls;
+      } else {
+        if (isEditing) editPane.classList.remove('hidden');
+        else preview.classList.remove('hidden');
+        tabP.className = 'tab-active ' + cls;
+      }
+    }
+
+    // ── Consent ──
+    async function checkConsent() {
+      try {
+        const res = await fetch('/api/consent');
+        const data = await res.json();
+        if (!data.consented) {
+          document.getElementById('consentDialog').classList.remove('hidden');
+          consentGranted = false;
+        } else {
+          consentGranted = true;
+          enableUploadZone();
+          if (data.choice === 'local_only') document.getElementById('localOnlyToggle').checked = true;
+        }
+      } catch (e) {
+        document.getElementById('consentDialog').classList.remove('hidden');
+        consentGranted = false;
+      }
+      updateSafeguardBar();
+    }
+
+    function updateConsentButton() {
+      const own = document.getElementById('consentOwnRights').checked;
+      const tp = document.getElementById('consentThirdParty').checked;
+      const r = document.getElementById('consentRights').checked;
+      document.getElementById('consentAcceptFull').disabled = !(own && tp && r);
+      const localBtn = document.getElementById('consentAcceptLocal');
+      localBtn.disabled = !(own && r);
+      if (own && r) localBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+      else localBtn.classList.add('opacity-50', 'cursor-not-allowed');
+    }
+
+    async function acceptConsent(choice) {
+      const own = document.getElementById('consentOwnRights').checked;
+      const tp = document.getElementById('consentThirdParty').checked;
+      const r = document.getElementById('consentRights').checked;
+      if (choice === 'full' && !(own && tp && r)) return;
+      if (choice === 'local_only' && !(own && r)) return;
+      const form = new FormData();
+      form.append('choice', choice);
+      form.append('rights_acknowledged', r);
+      form.append('third_party_acknowledged', tp);
+      form.append('own_rights_confirmed', own);
+      await fetch('/api/consent', { method: 'POST', body: form });
+      document.getElementById('consentDialog').classList.add('hidden');
+      consentGranted = true;
+      if (choice === 'local_only') document.getElementById('localOnlyToggle').checked = true;
+      enableUploadZone();
+      updateSafeguardBar();
+    }
+
+    function enableUploadZone() {
+      const dz = document.getElementById('dropZone');
+      dz.classList.remove('disabled');
+      document.getElementById('dropZoneTitle').textContent = 'Drop an image here or click to browse';
+      document.getElementById('dropZoneSubtitle').textContent = 'JPG, PNG, WEBP up to 10 MB — single page documents';
+    }
+
+    function updateSafeguardBar() {
+      const consentEl = document.getElementById('safeguardConsent');
+      const privacyEl = document.getElementById('safeguardPrivacy');
+      if (!consentEl || !privacyEl) return;
+      if (consentGranted) {
+        consentEl.querySelector('span').className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+      }
+      const localOnly = document.getElementById('localOnlyToggle').checked;
+      privacyEl.querySelector('span').className = 'w-1.5 h-1.5 rounded-full ' + (localOnly ? 'bg-emerald-500' : 'bg-amber-500');
+    }
+
+    function onLocalOnlyChange() {
+      updateSafeguardBar();
+      const isLocal = document.getElementById('localOnlyToggle').checked;
+      const f = document.getElementById('settingsModeFull');
+      const l = document.getElementById('settingsModeLocal');
+      if (f && l) { f.checked = !isLocal; l.checked = isLocal; }
+    }
+
+    // ── Settings ──
+    const DEFAULT_SETTINGS = {
+      autoPreview: true, biasAlways: false, reviewThreshold: 70, licence: 'none', defaultFormat: 'docx',
+    };
+    let appSettings = { ...DEFAULT_SETTINGS };
+
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem('docuMindSettings');
+        if (raw) appSettings = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+      } catch (e) { appSettings = { ...DEFAULT_SETTINGS }; }
+      applySettingsSideEffects();
+    }
+
+    function applySettingsSideEffects() {
+      const ls = document.getElementById('licenseSelect');
+      if (ls) ls.value = appSettings.licence;
+      const dg = document.getElementById('downloadGroup');
+      if (dg) {
+        dg.querySelectorAll('button[onclick^="download"]').forEach(btn => btn.classList.remove('ring-2', 'ring-sienna-300'));
+        const cap = appSettings.defaultFormat[0].toUpperCase() + appSettings.defaultFormat.slice(1);
+        const fmtBtn = dg.querySelector('button[onclick="download' + cap + '()"]');
+        if (fmtBtn) fmtBtn.classList.add('ring-2', 'ring-sienna-300');
+      }
+    }
+
+    function openSettings() {
+      document.getElementById('settingsAutoPreview').checked = appSettings.autoPreview;
+      document.getElementById('settingsBiasAlways').checked = appSettings.biasAlways;
+      document.getElementById('settingsThreshold').value = appSettings.reviewThreshold;
+      document.getElementById('settingsLicence').value = appSettings.licence;
+      document.getElementById('settingsDefaultFormat').value = appSettings.defaultFormat;
+      const isLocal = document.getElementById('localOnlyToggle').checked;
+      document.getElementById('settingsModeFull').checked = !isLocal;
+      document.getElementById('settingsModeLocal').checked = isLocal;
+      document.getElementById('settingsModal').classList.remove('hidden');
+    }
+
+    function closeSettings() {
+      document.getElementById('settingsModal').classList.add('hidden');
+    }
+
+    function saveSettings() {
+      appSettings = {
+        autoPreview: document.getElementById('settingsAutoPreview').checked,
+        biasAlways: document.getElementById('settingsBiasAlways').checked,
+        reviewThreshold: Math.max(0, Math.min(100, parseInt(document.getElementById('settingsThreshold').value, 10) || DEFAULT_SETTINGS.reviewThreshold)),
+        licence: document.getElementById('settingsLicence').value,
+        defaultFormat: document.getElementById('settingsDefaultFormat').value,
+      };
+      try { localStorage.setItem('docuMindSettings', JSON.stringify(appSettings)); } catch (e) {}
+      applySettingsSideEffects();
+      closeSettings();
+    }
+
+    function onSettingsModeChange() {
+      const wantLocal = document.getElementById('settingsModeLocal').checked;
+      const tog = document.getElementById('localOnlyToggle');
+      if (tog.checked !== wantLocal) { tog.checked = wantLocal; onLocalOnlyChange(); }
+    }
+
+    function resetConsent() {
+      if (!confirm('You will need to re-accept the privacy gate before uploading anything else. Continue?')) return;
+      consentGranted = false;
+      const dz = document.getElementById('dropZone');
+      if (dz) {
+        dz.classList.add('disabled');
+        document.getElementById('dropZoneTitle').textContent = 'Privacy gate required';
+        document.getElementById('dropZoneSubtitle').textContent = 'Re-accept the consent dialog to enable uploads.';
+      }
+      closeSettings();
+      ['consentOwnRights', 'consentThirdParty', 'consentRights'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.checked = false;
+      });
+      updateConsentButton();
+      document.getElementById('consentDialog').classList.remove('hidden');
+    }
+
+    // ── Drop zone ──
+    const dropZone = document.getElementById('dropZone');
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); if (!consentGranted) return; dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      if (!consentGranted) return;
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+
+    function showEmptyState() {
+      document.getElementById('emptyState').classList.remove('hidden');
+      document.getElementById('emptyState').classList.add('flex');
+      document.getElementById('workingState').classList.add('hidden');
+    }
+    function showWorkingState() {
+      document.getElementById('emptyState').classList.add('hidden');
+      document.getElementById('emptyState').classList.remove('flex');
+      document.getElementById('workingState').classList.remove('hidden');
+      document.getElementById('workingState').classList.add('flex');
+    }
+
+    async function handleFile(file) {
+      if (!file) return;
+      if (!consentGranted) { document.getElementById('consentDialog').classList.remove('hidden'); return; }
+
+      document.getElementById('reasoningPanel').innerHTML = '<div class="text-sm text-warm-400 text-center py-12">Agent reasoning will appear here…</div>';
+      document.getElementById('previewPane').innerHTML = '';
+      // Reset the baseline tab too
+      document.getElementById('baselineText').innerHTML = 'Click <strong>Baseline</strong> in the action bar to run Tesseract OCR on this image and see the Phase 1 output here.';
+      document.getElementById('baselineWordCount').textContent = '';
+      document.getElementById('baselineConfidence').classList.add('hidden');
+      document.getElementById('baselineDownload').classList.add('hidden');
+      document.getElementById('baselineTabBadge').classList.add('hidden');
+      document.getElementById('resultFooter').classList.add('hidden');
+      document.body.classList.remove('has-result-bar');
+      document.getElementById('biasNotice').classList.add('hidden');
+      const ring = document.getElementById('confidenceRing');
+      ring.classList.add('hidden');
+      ring.classList.remove('flex');
+      document.getElementById('reviewItemsLabel').textContent = '';
+      document.getElementById('runAgentLabel').textContent = 'Run agent';
+
+      selectedFile = file;
+      document.getElementById('fileName').textContent = file.name;
+      document.getElementById('fileSize').textContent = (file.size / 1024).toFixed(0) + ' KB';
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        selectedFileUrl = e.target.result;
+        document.getElementById('thumbPreview').src = selectedFileUrl;
+        document.getElementById('fullImagePreview').src = selectedFileUrl;
+        const img = new Image();
+        img.onload = () => { document.getElementById('imageDimensions').textContent = img.width + ' × ' + img.height; };
+        img.src = selectedFileUrl;
+      };
+      reader.readAsDataURL(file);
+
+      showWorkingState();
+      await runValidation(file);
+    }
+
+    async function runValidation(file) {
+      const pill = document.getElementById('validationCard');
+      const summary = document.getElementById('validationSummary');
+      pill.classList.remove('hidden', 'pill-success', 'pill-error');
+      summary.textContent = 'Validating…';
+      const form = new FormData();
+      form.append('file', file);
+      let data;
+      try {
+        const res = await fetch('/api/validate-image', { method: 'POST', body: form });
+        data = await res.json();
+      } catch (e) {
+        summary.textContent = 'Validation error';
+        pill.classList.add('pill-error');
+        lastValidation = null;
+        return;
+      }
+      lastValidation = data;
+      const passed = (data.checks || []).filter(c => c.status === 'pass').length;
+      const total = (data.checks || []).length;
+      if (data.valid) {
+        pill.classList.add('pill-success');
+        const warn = (data.warnings || []).length ? ' ⚠' : '';
+        summary.textContent = `${passed}/${total} validated${warn}`;
+        document.getElementById('runAgentBtn').disabled = false;
+      } else {
+        pill.classList.add('pill-error');
+        summary.textContent = `Failed (${(data.errors||[]).length} issue${data.errors?.length === 1 ? '' : 's'})`;
+        document.getElementById('runAgentBtn').disabled = true;
+        selectedFile = null;
+      }
+    }
+
+    function openValidationDetails() {
+      if (!lastValidation) return;
+      const modal = document.getElementById('validationModal');
+      const title = document.getElementById('validationModalTitle');
+      const subtitle = document.getElementById('validationModalSubtitle');
+      const iconWrap = document.getElementById('validationModalIcon');
+      const checks = document.getElementById('validationModalChecks');
+      const issues = document.getElementById('validationModalIssues');
+      const passed = (lastValidation.checks || []).filter(c => c.status === 'pass').length;
+      const total = (lastValidation.checks || []).length;
+      if (lastValidation.valid) {
+        title.textContent = 'Pre-flight validation passed';
+        subtitle.textContent = `${passed} of ${total} checks passed — the image is safe to send to the agent.`;
+        iconWrap.className = 'flex items-center justify-center w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex-shrink-0';
+        iconWrap.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>';
+      } else {
+        title.textContent = 'Pre-flight validation failed';
+        subtitle.textContent = `${passed} of ${total} checks passed — the agent will not run on this image.`;
+        iconWrap.className = 'flex items-center justify-center w-7 h-7 rounded-full bg-red-100 text-red-700 flex-shrink-0';
+        iconWrap.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>';
+      }
+      const sym = (status) => {
+        if (status === 'pass') return { ring: 'bg-emerald-100 text-emerald-700', svg: '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' };
+        if (status === 'warn') return { ring: 'bg-amber-100 text-amber-700', svg: '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/></svg>' };
+        return { ring: 'bg-red-100 text-red-700', svg: '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>' };
+      };
+      checks.innerHTML = (lastValidation.checks || []).map(c => {
+        const s = sym(c.status);
+        return `<div class="flex items-start gap-3 p-3 border border-warm-200 rounded-lg">
+          <span class="flex items-center justify-center w-5 h-5 rounded-full ${s.ring} flex-shrink-0 mt-0.5">${s.svg}</span>
+          <div class="flex-1 min-w-0">
+            <div class="text-[13px] font-medium text-warm-900">${escapeHtml(c.label)}</div>
+            ${c.detail ? `<div class="text-[11.5px] text-warm-500 mt-0.5 leading-relaxed">${escapeHtml(c.detail)}</div>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+      const errorsList = lastValidation.errors || [];
+      const warningsList = lastValidation.warnings || [];
+      if (errorsList.length || warningsList.length) {
+        let html = '';
+        if (errorsList.length) {
+          html += `<div><div class="text-[10px] font-mono uppercase tracking-wider text-red-700 mb-1.5">Errors</div><ul class="space-y-1">${errorsList.map(e => `<li class="text-[12px] text-warm-700 pl-3 border-l-2 border-red-300">${escapeHtml(e)}</li>`).join('')}</ul></div>`;
+        }
+        if (warningsList.length) {
+          html += `<div><div class="text-[10px] font-mono uppercase tracking-wider text-amber-700 mb-1.5">Warnings</div><ul class="space-y-1">${warningsList.map(w => `<li class="text-[12px] text-warm-700 pl-3 border-l-2 border-amber-300">${escapeHtml(w)}</li>`).join('')}</ul></div>`;
+        }
+        issues.innerHTML = html;
+        issues.classList.remove('hidden');
+      } else {
+        issues.classList.add('hidden');
+      }
+      modal.classList.remove('hidden');
+    }
+    function closeValidationModal() { document.getElementById('validationModal').classList.add('hidden'); }
+
+    function resetToUpload() {
+      if (agentRunning) { if (!confirm("The agent is still running. Stop it and pick a new image?")) return; cancelAgent(); }
+      const input = document.getElementById('fileInput');
+      input.value = '';
+      input.click();
+    }
+
+    // ── Baseline ── (renders into the Baseline tab in the right panel)
+    async function runBaseline() {
+      if (!selectedFile) return;
+      const btn = document.querySelector('button[onclick="runBaseline()"]');
+      const originalLabel = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.innerHTML = 'Running…'; }
+
+      // Show the tab + pane immediately with a "Processing…" state.
+      const text = document.getElementById('baselineText');
+      const dl = document.getElementById('baselineDownload');
+      const wc = document.getElementById('baselineWordCount');
+      const conf = document.getElementById('baselineConfidence');
+      const badge = document.getElementById('baselineTabBadge');
+      const status = document.getElementById('baselineStatusLine');
+      text.textContent = 'Running Tesseract OCR…';
+      dl.classList.add('hidden');
+      wc.textContent = '';
+      conf.classList.add('hidden');
+      switchTab('baseline');
+
+      try {
+        const form = new FormData();
+        form.append('file', selectedFile);
+        const res = await fetch('/api/baseline', { method: 'POST', body: form });
+        const data = await res.json();
+
+        text.textContent = data.text || '(no text detected)';
+        wc.textContent = (data.word_count != null ? data.word_count + ' words' : '');
+        if (data.docx_url) { dl.href = data.docx_url; dl.classList.remove('hidden'); }
+        status.textContent = 'Independent confidence signal · Phase 1';
+
+        const c = data.confidence;
+        if (c !== null && c !== undefined) {
+          conf.textContent = Math.round(c) + '% conf';
+          conf.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-700', 'bg-amber-100', 'text-amber-800', 'bg-red-100', 'text-red-700');
+          const tone = c >= 70 ? ['bg-emerald-100', 'text-emerald-700']
+                    : c >= 40 ? ['bg-amber-100', 'text-amber-800']
+                    : ['bg-red-100', 'text-red-700'];
+          conf.classList.add(...tone);
+        }
+
+        badge.classList.remove('hidden');
+        lastBaselineWords = data.word_count;
+        lastBaselineConfidence = c;
+      } catch (e) {
+        text.textContent = 'Baseline failed: ' + (e?.message || 'unknown error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = originalLabel; }
+      }
+    }
+
+    // ── Agent ──
+    async function runAgent() {
+      if (!selectedFile) return;
+      if (agentRunning) return;
+      if (appSettings.biasAlways || !biasNoticeShown) {
+        document.getElementById('biasNotice').classList.remove('hidden');
+        biasNoticeShown = true;
+      }
+      stepCount = 0;
+      currentMarkdown = '';
+      isEditing = false;
+      runToken = Math.random().toString(36).slice(2, 14);
+      agentRunning = true;
+      document.getElementById('resultFooter').classList.add('hidden');
+      document.body.classList.remove('has-result-bar');
+      document.getElementById('reasoningPanel').innerHTML = '';
+      document.getElementById('previewPane').innerHTML = '';
+      document.getElementById('reviewBanner').classList.add('hidden');
+      const approvedBadge = document.getElementById('approvedBadge');
+      approvedBadge.classList.add('hidden');
+      approvedBadge.classList.remove('flex');
+      document.getElementById('downloadLogBtn').classList.add('hidden');
+      document.getElementById('agentStatusDot').classList.add('step-pulse');
+      switchTab('reasoning');
+
+      const runBtn = document.getElementById('runAgentBtn');
+      const stopBtn = document.getElementById('stopAgentBtn');
+      runBtn.classList.add('hidden');
+      stopBtn.style.display = 'inline-flex';
+
+      const form = new FormData();
+      form.append('file', selectedFile);
+      form.append('local_only', document.getElementById('localOnlyToggle').checked);
+      form.append('run_token', runToken);
+
+      try {
+        const res = await fetch('/api/agent', { method: 'POST', body: form });
+        if (!res.ok) {
+          let errText = 'Agent failed.';
+          try { const errBody = await res.json(); errText = errBody.detail?.message || errText; } catch (e) {}
+          addReasoningEntry({ step: 'error', timestamp: new Date().toISOString(), decision: 'Pipeline rejected', reasoning: errText, confidence: 0 });
+          return;
+        }
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              try { handleLogEntry(JSON.parse(line.slice(6))); } catch (e) {}
+            }
+          }
+        }
+      } finally {
+        agentRunning = false;
+        runBtn.classList.remove('hidden');
+        stopBtn.style.display = 'none';
+        document.getElementById('agentStatusDot').classList.remove('step-pulse');
+        updateMemoryBadge();
+      }
+    }
+
+    async function cancelAgent() {
+      if (!agentRunning || !runToken) return;
+      const form = new FormData();
+      form.append('token', runToken);
+      try { await fetch('/api/agent/cancel', { method: 'POST', body: form }); } catch (e) {}
+      addReasoningEntry({ step: 'error', timestamp: new Date().toISOString(), decision: 'STOP requested', reasoning: 'You pressed STOP. The agent will halt at the next step boundary.', confidence: 0 });
+    }
+
+    function handleLogEntry(entry) {
+      if (entry.step === 'complete') {
+        const data = entry.data;
+        currentMarkdown = data.markdown || '';
+        currentDocxUrl = data.docx_url || '';
+        currentMdUrl = data.md_url || '';
+        currentImageHash = data.image_hash || '';
+        currentRunId = data.run_id || '';
+        lastAgentWords = (currentMarkdown.match(/\S+/g) || []).length;
+        lastAgentConfidence = entry.confidence;
+        renderMarkdownPreview(currentMarkdown);
+        const lowConfLocal = (entry.confidence !== null && entry.confidence !== undefined && entry.confidence < appSettings.reviewThreshold);
+        if (data.needs_review || lowConfLocal) document.getElementById('reviewBanner').classList.remove('hidden');
+
+        document.getElementById('resultFooter').classList.remove('hidden');
+        document.body.classList.add('has-result-bar');
+        document.getElementById('approveBtn').classList.remove('hidden');
+        document.getElementById('toggleEditBtn').classList.remove('hidden');
+        document.getElementById('runAgentLabel').textContent = 'Re-run agent';
+        if (currentRunId) document.getElementById('downloadLogBtn').classList.remove('hidden');
+
+        updateConfidence(entry.confidence);
+        addReasoningEntry(entry);
+        document.getElementById('biasNotice').classList.add('hidden');
+        if (appSettings.autoPreview) setTimeout(() => switchTab('preview'), 600);
+        return;
+      }
+      if (entry.step === 'error' || entry.step === 'cancelled') { addReasoningEntry(entry); return; }
+      stepCount++;
+      document.getElementById('stepCounter').textContent = `${stepCount}`;
+      if (entry.confidence !== null && entry.confidence !== undefined) updateConfidence(entry.confidence);
+      addReasoningEntry(entry);
+    }
+
+    const STEP_ICONS = {
+      perceive: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>`,
+      interpret: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>`,
+      decide: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4"/></svg>`,
+      act: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>`,
+      reflect: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>`,
+      learn: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>`,
+      complete: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`,
+      error: `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`,
+    };
+    const STEP_COLORS = {
+      perceive: 'text-warm-600 bg-warm-100',
+      interpret: 'text-sienna-600 bg-sienna-50',
+      decide: 'text-warm-700 bg-warm-100',
+      act: 'text-sienna-700 bg-sienna-50',
+      reflect: 'text-warm-600 bg-warm-100',
+      learn: 'text-sienna-600 bg-sienna-50',
+      complete: 'text-warm-800 bg-warm-200',
+      error: 'text-red-700 bg-red-50',
+      cancelled: 'text-warm-600 bg-warm-100',
+    };
+
+    function addReasoningEntry(entry) {
+      const panel = document.getElementById('reasoningPanel');
+      const placeholder = panel.querySelector('div.text-warm-400.text-center');
+      if (placeholder) placeholder.remove();
+      const step = entry.step || 'act';
+      const color = STEP_COLORS[step] || 'text-warm-700 bg-warm-100';
+      const icon = STEP_ICONS[step] || STEP_ICONS.act;
+      const ts = new Date(entry.timestamp || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const div = document.createElement('div');
+      div.className = 'log-entry rounded-lg border border-warm-200 p-3 bg-white';
+      div.innerHTML = `
+        <div class="flex items-center gap-2 mb-1.5">
+          <span class="flex items-center justify-center w-6 h-6 rounded-md ${color}">${icon}</span>
+          <span class="text-[11px] font-mono uppercase tracking-wider text-warm-700">${escapeHtml(step)}</span>
+          <span class="ml-auto text-[10px] text-warm-400 font-mono">${ts}</span>
+        </div>
+        ${entry.decision ? `<div class="text-[12.5px] font-medium text-warm-900 mb-1">${escapeHtml(entry.decision)}</div>` : ''}
+        ${entry.reasoning ? `<div class="text-[12px] text-warm-600 leading-relaxed">${escapeHtml(entry.reasoning)}</div>` : ''}
+      `;
+      panel.appendChild(div);
+      panel.scrollTop = panel.scrollHeight;
+    }
+
+    function updateConfidence(value) {
+      if (value === null || value === undefined) return;
+      const v = Math.min(100, Math.max(0, value));
+      const ringStroke = v >= 70 ? '#10b981' : v >= 40 ? '#f59e0b' : '#ef4444';
+      const ring = document.getElementById('confidenceRing');
+      ring.classList.remove('hidden');
+      ring.classList.add('flex');
+      const fill = document.getElementById('confRingFill');
+      fill.style.strokeDashoffset = (100 - v).toString();
+      fill.style.stroke = ringStroke;
+      document.getElementById('confRingPct').textContent = Math.round(v);
+      document.getElementById('confRingLabel').textContent = Math.round(v);
+      const lcCount = (currentMarkdown.match(/<!-- LOW_CONFIDENCE:/g) || []).length;
+      const label = document.getElementById('reviewItemsLabel');
+      label.textContent = lcCount > 0 ? `${lcCount} review item${lcCount === 1 ? '' : 's'}` : '';
+    }
+
+    // ── Markdown rendering ──
+    function renderMarkdownPreview(md) {
+      const preview = document.getElementById('previewPane');
+      let processed = md.replace(/<!-- LOW_CONFIDENCE: (.+?) -->/g, '<span class="low-confidence" title="Low confidence — review this region">$1</span>');
+      processed = processed.replace(/<!-- DIAGRAM: (.+?) -->/g, '<div class="my-3 p-4 bg-warm-50 rounded-lg border border-warm-200 text-center"><span class="text-[11px] font-medium text-warm-500 uppercase tracking-wider">Diagram</span><p class="text-sm text-warm-600 mt-1">$1</p></div>');
+      preview.innerHTML = marked.parse(processed);
+      if (window.renderMathInElement) {
+        renderMathInElement(preview, { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }, { left: '\\(', right: '\\)', display: false }, { left: '\\[', right: '\\]', display: true }], throwOnError: false });
+      }
+    }
+
+    // ── Edit toggle ──
+    function toggleEdit() {
+      isEditing = !isEditing;
+      const btn = document.getElementById('toggleEditBtn');
+      const editPane = document.getElementById('editPane');
+      const previewPane = document.getElementById('previewPane');
+      if (isEditing) {
+        editPane.value = currentMarkdown;
+        editPane.classList.remove('hidden');
+        previewPane.classList.add('hidden');
+        btn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg> Done editing';
+        switchTab('preview');
+      } else {
+        editPane.classList.add('hidden');
+        previewPane.classList.remove('hidden');
+        btn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 4l4 4-12 12H4v-4L16 4z"/></svg> Edit';
+        renderMarkdownPreview(currentMarkdown);
+      }
+    }
+
+    function updatePreviewFromEdit() {
+      clearTimeout(updatePreviewFromEdit._timer);
+      updatePreviewFromEdit._timer = setTimeout(() => { currentMarkdown = document.getElementById('editPane').value; }, 300);
+    }
+
+    function approveOutput() {
+      const now = new Date();
+      const time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      document.getElementById('approveBtn').classList.add('hidden');
+      document.getElementById('approvedTime').textContent = 'Approved at ' + time;
+      const badge = document.getElementById('approvedBadge');
+      badge.classList.remove('hidden');
+      badge.classList.add('flex');
+      addReasoningEntry({ step: 'learn', timestamp: now.toISOString(), decision: 'User approved the transcription', reasoning: 'Human-in-the-loop sign-off.', confidence: 100 });
+    }
+
+    async function confirmEdit() {
+      currentMarkdown = document.getElementById('editPane').value || currentMarkdown;
+      renderMarkdownPreview(currentMarkdown);
+      document.getElementById('reviewBanner').classList.add('hidden');
+      addReasoningEntry({ step: 'learn', timestamp: new Date().toISOString(), decision: 'User confirmed edits', reasoning: 'The edits have been recorded and the preview was regenerated.', confidence: 100 });
+    }
+
+    // ── Licence picker ──
+    function toggleLicensePicker() {
+      const sel = document.getElementById('licenseSelect');
+      sel.classList.toggle('hidden');
+    }
+
+    // ── Downloads ──
+    function buildDownloadUrl(format) {
+      const lic = document.getElementById('licenseSelect').value;
+      const params = new URLSearchParams();
+      if (lic && lic !== 'none') params.set('licence', lic);
+      params.set('format', format);
+      params.set('markdown', currentMarkdown);
+      return '/api/convert?' + params.toString();
+    }
+
+    async function downloadAs(format, ext) {
+      if (!currentMarkdown) return;
+      const lic = document.getElementById('licenseSelect').value;
+      const form = new FormData();
+      form.append('markdown', currentMarkdown);
+      form.append('format', format);
+      if (lic && lic !== 'none') form.append('licence', lic);
+      try {
+        const res = await fetch('/api/convert', { method: 'POST', body: form });
+        const data = await res.json();
+        if (data.docx_url) {
+          const a = document.createElement('a'); a.href = data.docx_url; a.download = ''; a.click();
+          return;
+        }
+      } catch (e) {}
+      // Fallback: client-side blob
+      const ext2 = ext || format;
+      const blob = new Blob([currentMarkdown], { type: 'text/plain' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'documind.' + ext2;
+      a.click();
+    }
+
+    function downloadMd()   { clientDownload(currentMarkdown, 'text/markdown', 'md'); }
+    function downloadTxt()  {
+      const stripped = currentMarkdown.replace(/<!-- LOW_CONFIDENCE: (.+?) -->/g, '$1').replace(/<!-- DIAGRAM: (.+?) -->/g, '[Diagram: $1]');
+      clientDownload(stripped, 'text/plain', 'txt');
+    }
+    function downloadHtml() {
+      const html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>DocuMind export</title><style>body{font-family:Inter,sans-serif;max-width:800px;margin:2rem auto;padding:0 1rem;line-height:1.6}.low-confidence{background:#fef3c7;border-left:3px solid #d97706;padding:.1rem .4rem}</style></head><body>' + marked.parse(currentMarkdown.replace(/<!-- LOW_CONFIDENCE: (.+?) -->/g, '<span class="low-confidence">$1</span>')) + '</body></html>';
+      clientDownload(html, 'text/html', 'html');
+    }
+    function downloadDocx() {
+      if (currentDocxUrl) { window.open(currentDocxUrl, '_blank'); return; }
+      // fallback: ask backend to convert
+      const form = new FormData();
+      form.append('markdown', currentMarkdown);
+      const lic = document.getElementById('licenseSelect').value;
+      if (lic && lic !== 'none') form.append('licence', lic);
+      fetch('/api/convert', { method: 'POST', body: form }).then(r => r.json()).then(d => { if (d.docx_url) window.open(d.docx_url, '_blank'); });
+    }
+    function clientDownload(text, mime, ext) {
+      const blob = new Blob([text], { type: mime });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'documind.' + ext;
+      a.click();
+    }
+    function downloadAuditLog() {
+      if (!currentRunId) return;
+      window.open('/api/logs/' + currentRunId, '_blank');
+    }
+
+    // ── Memory badge ──
+    async function updateMemoryBadge() {
+      try {
+        const res = await fetch('/api/memory');
+        const data = await res.json();
+        const count = data.count || 0;
+        const badge = document.getElementById('memoryBadge');
+        const txt = document.getElementById('memoryCount');
+        const saved = document.getElementById('sustainabilitySaved');
+        if (saved) saved.textContent = data.recall_savings || 0;
+        if (count > 0) {
+          badge.classList.remove('hidden');
+          badge.classList.add('flex');
+          txt.textContent = count + ' memor' + (count === 1 ? 'y' : 'ies');
+        } else {
+          badge.classList.add('hidden');
+          badge.classList.remove('flex');
+        }
+      } catch (e) {}
+    }
+
+    // ── Data inventory ──
+    async function openDataModal() {
+      document.getElementById('dataModal').classList.remove('hidden');
+      await refreshInventory();
+    }
+    function closeDataModal() { document.getElementById('dataModal').classList.add('hidden'); }
+    async function refreshInventory() {
+      const el = document.getElementById('dataInventory');
+      el.innerHTML = '<div class="text-[12px] text-warm-400 italic">Loading…</div>';
+      try {
+        const res = await fetch('/api/data/inventory');
+        const data = await res.json();
+        const rows = [
+          { label: 'Uploaded images', count: data.uploads?.count ?? 0, unit: 'file' },
+          { label: 'Generated outputs (.docx + .md)', count: data.outputs?.count ?? 0, unit: 'file' },
+          { label: 'Audit logs', count: data.audit_logs?.count ?? 0, unit: 'run' },
+          { label: 'Memory entries', count: data.memory_entries?.count ?? 0, unit: 'entry' },
+        ];
+        const totalCount = rows.reduce((s, r) => s + r.count, 0);
+        const consent = !!data.consent_recorded;
+        if (totalCount === 0 && !consent) {
+          el.innerHTML = '<div class="text-[12px] text-warm-400 italic">Nothing stored.</div>';
+          return;
+        }
+        const itemRows = rows.map(r => `<div class="flex items-center justify-between py-2 px-3 bg-warm-50 rounded-md text-[12.5px]"><span class="text-warm-700">${r.label}</span><span class="text-warm-500 font-mono text-[11px]">${r.count} ${r.unit}${r.count === 1 ? '' : 's'}</span></div>`).join('');
+        const consentRow = `<div class="flex items-center justify-between py-2 px-3 bg-warm-50 rounded-md text-[12.5px]"><span class="text-warm-700">Consent recorded</span><span class="text-warm-500 font-mono text-[11px]">${consent ? 'yes' : 'no'}</span></div>`;
+        el.innerHTML = itemRows + consentRow;
+      } catch (e) {
+        el.innerHTML = '<div class="text-[12px] text-red-600">Could not load inventory.</div>';
+      }
+    }
+    async function clearAllData() {
+      if (!confirm('Permanently erase all uploads, outputs, audit logs, memory, and consent record?')) return;
+      try { await fetch('/api/data/clear', { method: 'POST' }); } catch (e) {}
+      await refreshInventory();
+      consentGranted = false;
+      document.getElementById('localOnlyToggle').checked = false;
+      updateSafeguardBar();
+      document.getElementById('dataModal').classList.add('hidden');
+      document.getElementById('consentDialog').classList.remove('hidden');
+      ['consentOwnRights', 'consentThirdParty', 'consentRights'].forEach(id => { const el = document.getElementById(id); if (el) el.checked = false; });
+      updateConsentButton();
+    }
+
+    // ── Trust center ──
+    function openTrustCenter() { document.getElementById('trustModal').classList.remove('hidden'); }
+    function closeTrustCenter() { document.getElementById('trustModal').classList.add('hidden'); }
+    function switchTrustTab(name) {
+      document.querySelectorAll('.trust-tab').forEach(t => {
+        const isActive = t.getAttribute('data-trust-tab') === name;
+        t.className = (isActive ? 'trust-tab tab-active' : 'trust-tab tab-inactive') + ' flex-shrink-0 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider';
+      });
+      document.querySelectorAll('[data-trust-pane]').forEach(p => {
+        if (p.getAttribute('data-trust-pane') === name) p.classList.remove('hidden');
+        else p.classList.add('hidden');
+      });
+    }
+
+    // ── Util ──
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = String(text == null ? '' : text);
+      return div.innerHTML;
+    }
+
+    // ── Init ──
+    loadSettings();
+    checkConsent();
+    updateMemoryBadge();
+    updateSafeguardBar();
+    setInterval(updateMemoryBadge, 10000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+[
+  {
+    "filename": "WhatsApp Image 2026-04-26 at 11.21.39.jpeg",
+    "baseline_words": 236,
+    "baseline_docx": "WhatsApp Image 2026-04-26 at 11.21.39_baseline.docx",
+    "agent_score": 0.792,
+    "agent_md_length": 2043,
+    "agent_needs_review": false,
+    "agent_low_conf": 0,
+    "agent_run_id": "3e4d1c8e",
+    "agent_docx": "WhatsApp Image 2026-04-26 at 11.21.39_agent.docx"
+  },
+  {
+    "filename": "WhatsApp Image 2026-04-26 at 11.21.40 (1).jpeg",
+    "baseline_words": 306,
+    "baseline_docx": "WhatsApp Image 2026-04-26 at 11.21.40 (1)_baseline.docx",
+    "agent_score": 0.801,
+    "agent_md_length": 2444,
+    "agent_needs_review": false,
+    "agent_low_conf": 0,
+    "agent_run_id": "551b89ec",
+    "agent_docx": "WhatsApp Image 2026-04-26 at 11.21.40 (1)_agent.docx"
+  },
+  {
+    "filename": "WhatsApp Image 2026-04-26 at 11.21.40.jpeg",
+    "baseline_words": 351,
+    "baseline_docx": "WhatsApp Image 2026-04-26 at 11.21.40_baseline.docx",
+    "agent_score": 0.787,
+    "agent_md_length": 2471,
+    "agent_needs_review": false,
+    "agent_low_conf": 0,
+    "agent_run_id": "2cb72326",
+    "agent_docx": "WhatsApp Image 2026-04-26 at 11.21.40_agent.docx"
+  },
+  {
+    "filename": "WhatsApp Image 2026-04-26 at 11.21.48 (1).jpeg",
+    "baseline_words": 0,
+    "baseline_docx": "WhatsApp Image 2026-04-26 at 11.21.48 (1)_baseline.docx",
+    "agent_score": 0.734,
+    "agent_md_length": 10,
+    "agent_needs_review": false,
+    "agent_low_conf": 0,
+    "agent_run_id": "ae787a56",
+    "agent_docx": "WhatsApp Image 2026-04-26 at 11.21.48 (1)_agent.docx"
+  },
+  {
+    "filename": "WhatsApp Image 2026-04-26 at 11.21.48.jpeg",
+    "baseline_words": 7,
+    "baseline_docx": "WhatsApp Image 2026-04-26 at 11.21.48_baseline.docx",
+    "agent_score": 0.809,
+    "agent_md_length": 38,
+    "agent_needs_review": false,
+    "agent_low_conf": 0,
+    "agent_run_id": "a0e06e4e",
+    "agent_docx": "WhatsApp Image 2026-04-26 at 11.21.48_agent.docx"
+  },
+  {
+    "filename": "WhatsApp Image 2026-04-26 at 11.21.49 (1).jpeg",
+    "baseline_words": 11,
+    "baseline_docx": "WhatsApp Image 2026-04-26 at 11.21.49 (1)_baseline.docx",
+    "agent_score": 0.665,
+    "agent_md_length": 56,
+    "agent_needs_review": false,
+    "agent_low_conf": 0,
+    "agent_run_id": "c7bb4558",
+    "agent_docx": "WhatsApp Image 2026-04-26 at 11.21.49 (1)_agent.docx"
+  },
+  {
+    "filename": "WhatsApp Image 2026-04-26 at 11.21.49.jpeg",
+    "baseline_words": 32,
+    "baseline_docx": "WhatsApp Image 2026-04-26 at 11.21.49_baseline.docx",
+    "agent_score": 0.856,
+    "agent_md_length": 431,
+    "agent_needs_review": false,
+    "agent_low_conf": 0,
+    "agent_run_id": "0e9cf276",
+    "agent_docx": "WhatsApp Image 2026-04-26 at 11.21.49_agent.docx"
+  }
+]
